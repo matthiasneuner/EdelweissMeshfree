@@ -40,7 +40,7 @@ class ParticlePenaltyCartesianBoundaryConstraintExplicit(PenaltySpringsOnPointsO
     component : int
         The component (0 for x, 1 for y, 2 for z) of the displacement field.
     boundaryPosition : float
-        The position of the boundary along the specified component.
+        The position of the boundary along the specified component at the time 0.
     model : MPMModel
         The simulation model.
     location : str
@@ -50,7 +50,8 @@ class ParticlePenaltyCartesianBoundaryConstraintExplicit(PenaltySpringsOnPointsO
     vertexIDs : list[int]
         The vertex IDs if location is "vertex".
     velocity : float
-        The velocity of the boundary along the constrained component.
+        The velocity of the boundary along the constrained component: at the total time ``t`` the boundary is at
+        ``boundaryPosition + velocity * t``.
     penaltyParameter : float
         The penalty stiffness.
     doProximityCheck : bool
@@ -142,7 +143,7 @@ class ParticlePenaltyCartesianBoundaryConstraintExplicit(PenaltySpringsOnPointsO
             The gaps.
         """
 
-        wallPosition = self._boundaryPosition + self._velocity * timeStep.stepProgress
+        wallPosition = self._boundaryPosition + self._velocity * timeStep.totalTime
         return -self._orientation * (points[:, self._component] - wallPosition)
 
     def _gradientsOfTheGaps(self, points: np.ndarray) -> np.ndarray:

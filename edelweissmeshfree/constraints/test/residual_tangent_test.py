@@ -668,3 +668,78 @@ def test_over_the_next_increment_a_point_that_passes_inside_a_curved_surface_has
         PENALTY * np.outer(interpolation, np.abs(normal)) * (interpolation.sum() * np.abs(normal).sum()),
         rtol=1e-12,
     )
+
+
+def test_the_reaction_force_of_a_surface_contact_is_the_one_of_this_evaluation(model):
+    """Evaluated again in the same state, as in every Newton iteration, the implicit surface contact reports the same
+    reaction force: the penalty force of the points in contact now, not a sum over all evaluations."""
+
+    particle = PARTICLES[2]
+    circleCenter, radius = particle.center + (0.05, 0.02), 0.08
+    constraint = _connected(
+        ParticlePenaltyContactImplicitSurfaceConstraint(
+            "c", particle, *_circle(circleCenter, radius), model, location="center", penaltyParameter=PENALTY
+        )
+    )
+    depth = radius - np.linalg.norm(particle.center - circleCenter)
+
+    zero = np.zeros(constraint.nDof)
+    for _ in range(3):
+        residualContributionAndTangent(constraint, zero, zero, TIMESTEP)
+        assert constraint.reactionForce == pytest.approx(PENALTY * depth, rel=1e-12)
+
+
+def test_an_implicit_surface_contact_gives_a_point_whose_gap_has_no_gradient_no_spring(model):
+    """As its explicit twin: a penetrating point without a direction to be pushed in gets no force and no stiffness,
+    instead of a push along x."""
+
+    constraint = _connected(
+        ParticlePenaltyContactImplicitSurfaceConstraint(
+            "c",
+            _movedParticle((0.8, 0.65)),
+            lambda x: -0.01,
+            lambda x: np.zeros(2),
+            model,
+            penaltyParameter=PENALTY,
+            doProximityCheck=False,
+        )
+    )
+
+    zero = np.zeros(constraint.nDof)
+    P, K = residualContributionAndTangent(constraint, zero, zero, TIMESTEP)
+    assert constraint.reactionForce == 0.0
+    assert not P.any() and not K.any()
+
+
+#: An increment half way through a second step of length 1: the boundary has moved for the total time 1.5.
+IN_THE_SECOND_STEP = TimeStep(5, 0.1, 0.5, 0.1, 0.5, 1.5)
+
+
+def test_a_moving_cartesian_boundary_moves_with_its_velocity_over_the_total_time(model):
+    """The boundary starts at y = 0.75, 0.1 above the particle's center, and moves down with the velocity 0.1. At the
+    total time 1.5 it is at 0.6, so the center has penetrated it by 0.05, in every variant: implicit and explicit
+    penalty, and Lagrangian. Moved by the step progress (0.5), it would still be 0.05 above the center."""
+
+    def constraintOf(constraintType, **options):
+        return _connected(
+            _withMultipliers(constraintType("c", _movedParticle((0.8, 0.65)), 1, 0.75, model, velocity=-0.1, **options))
+        )
+
+    penalty = dict(penaltyParameter=PENALTY, doProximityCheck=False)
+    implicit = constraintOf(ParticlePenaltyContactCartesianBoundaryConstraint, **penalty)
+    zero = np.zeros(implicit.nDof)
+    PImplicit, _ = residualContributionAndTangent(implicit, zero, zero, IN_THE_SECOND_STEP)
+    assert implicit.reactionForce == pytest.approx(PENALTY * 0.05, rel=1e-12)
+    assert PImplicit.reshape(-1, 2).sum(axis=0) == pytest.approx((0.0, PENALTY * 0.05), rel=1e-12)
+
+    explicit = constraintOf(ParticlePenaltyCartesianBoundaryConstraintExplicit, **penalty)
+    PExplicit = np.zeros(explicit.nDof)
+    explicit.computeKernelsExplicit(zero, zero, PExplicit, IN_THE_SECOND_STEP)
+    np.testing.assert_allclose(PExplicit, PImplicit, rtol=1e-14)
+
+    lagrangian = constraintOf(ParticleLagrangianContactCartesianBoundaryConstraint)
+    zeroWithMultiplier = np.zeros(lagrangian.nDof)
+    PLagrangian, _ = residualContributionAndTangent(
+        lagrangian, zeroWithMultiplier, zeroWithMultiplier, IN_THE_SECOND_STEP
+    )
+    assert PLagrangian[-1] == pytest.approx(0.05, rel=1e-12)

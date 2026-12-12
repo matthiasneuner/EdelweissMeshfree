@@ -45,7 +45,7 @@ class ParticlePenaltyContactCartesianBoundaryConstraint(MPMConstraintBase):
         The component (0 for x, 1 for y, 2 for z) of
         the displacement field that is constrained.
     boundaryPosition : float
-        The position of the boundary along the specified component.
+        The position of the boundary along the specified component at the time 0.
     model
         The simulation model.
     location : str
@@ -55,7 +55,8 @@ class ParticlePenaltyContactCartesianBoundaryConstraint(MPMConstraintBase):
     vertexIDs : list[int]
         The vertex IDs if location is "vertex".
     velocity : float
-        The velocity of the boundary along the constrained component.
+        The velocity of the boundary along the constrained component: at the total time ``t`` the boundary is at
+        ``boundaryPosition + velocity * t``.
     penaltyParameter : float
         The penalty parameter for the constraint.
     doProximityCheck : bool
@@ -243,7 +244,7 @@ class ParticlePenaltyContactCartesianBoundaryConstraint(MPMConstraintBase):
             deltaU_j = interpolation @ dU_U_j[nodeIdcs]
 
             g = self._orientation * (
-                deltaU_j - (-constrained_point_j + self._boundaryPosition + self._velocity * timeStep.stepProgress)
+                deltaU_j - (-constrained_point_j + self._boundaryPosition + self._velocity * timeStep.totalTime)
             )
 
             if g < 0:
