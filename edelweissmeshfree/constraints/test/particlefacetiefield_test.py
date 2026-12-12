@@ -26,7 +26,7 @@
 #  This file is part of EdelweissMeshfree.
 #
 """The tie of the nonlocal field of gradient-enhanced particles to finite elements: EdelweissFE's tie
-(:mod:`edelweissfe.constraints.surfacetodeformablesurfacepenalty`, ``tiedScalarFields``) with the points
+(:mod:`edelweissfe.constraints.surfacetodeformablesurfacepenalty`, ``>>tiedField``) with the points
 of particle faces (:class:`~edelweissmeshfree.constraints.base.contactpointsonparticlefaces.ContactPointsOnParticleFaces`).
 
 The particles are real (Marmot): their nodes carry the increment of the field, and the value of the field at a point of
@@ -43,6 +43,7 @@ from edelweissfe.constraints.surfacetodeformablesurfacepenalty import (
 )
 from edelweissfe.constraints.surfacetodeformablesurfacepenalty import (
     SurfaceToDeformableSurfacePenaltySchema,
+    TiedFieldSchema,
 )
 from edelweissfe.generators.planerectquad import Generator as PlaneRectQuadGenerator
 from edelweissfe.generators.planerectquad import PlaneRectQuadSchema
@@ -106,8 +107,7 @@ def _tiedPlate(particleType: str, nQuadraturePoints: int = 2):
         configuration=SurfaceToDeformableSurfacePenaltySchema(
             penalty=PENALTY,
             contactType="tied",
-            tiedScalarFields=f"nonlocal damage: {RADIUS**2}",
-            scalarPenaltyFactor=FACTOR,
+            tiedFields=(TiedFieldSchema(field="nonlocal damage", gradientCoefficient=RADIUS**2, penaltyFactor=FACTOR),),
         ),
     )
     tie.updateConnectivity(model)
